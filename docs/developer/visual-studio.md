@@ -78,7 +78,7 @@ CxxRelay exposes the following CMake **cache variables**:
     }
     ```
 
-    Select the preset from Visual Studio's configuration dropdown. To use OpenAI, set `CXXRELAY_PROTOTYPE_MODE` to `openai`, specify `CXXRELAY_PROTOTYPE_OPENAI_MODEL`, and enable the project's optional HTTPS transport. Supply `OPENAI_API_KEY` through the environment.
+    Select the preset from Visual Studio's configuration dropdown. To use OpenAI, set `CXXRELAY_PROTOTYPE_MODE` to `openai`, specify `CXXRELAY_PROTOTYPE_OPENAI_MODEL` and supply `OPENAI_API_KEY` through the environment.
 
 === "Alternative: CMake Settings"
 
