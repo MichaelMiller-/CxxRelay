@@ -107,11 +107,12 @@ namespace CxxRelay
       // Validate the full shape before writing anything. The public typed
       // conversion then populates a newly constructed object.
       for (const auto& field : fields_) {
-         if (!value.contains(field.name())) {
+         if (field.writable() && !value.contains(field.name())) {
             throw ReflectionError(ReflectionErrorCode::MissingField,
                                   "Missing field '" + name_ + "." + std::string(field.name()) + "'");
          }
       }
+
       for (const auto& [name, ignored] : value.get<Value::Object>()) {
          (void)ignored;
          if (!find_field(name)) {
@@ -120,9 +121,8 @@ namespace CxxRelay
       }
 
       for (const auto& field : fields_) {
-         if (field.writable() && !value.contains(field.name())) {
-            throw ReflectionError(ReflectionErrorCode::MissingField,
-                                  "Missing field '" + name_ + "." + std::string(field.name()) + "'");
+         if (!field.writable()) {
+            continue;
          }
 
          try {
