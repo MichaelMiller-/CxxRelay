@@ -120,6 +120,11 @@ namespace CxxRelay
       }
 
       for (const auto& field : fields_) {
+         if (field.writable() && !value.contains(field.name())) {
+            throw ReflectionError(ReflectionErrorCode::MissingField,
+                                  "Missing field '" + name_ + "." + std::string(field.name()) + "'");
+         }
+
          try {
             field.write_(object, value.at(field.name()), registry);
          } catch (const ReflectionError& error) {

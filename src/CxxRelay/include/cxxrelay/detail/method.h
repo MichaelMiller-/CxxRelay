@@ -279,4 +279,64 @@ namespace CxxRelay
                           std::type_index(typeid(MethodPointer)), std::move(parameters), std::move(invoker)});
       return *this;
    }
+
+   template <typename T>
+   template <typename Member>
+   TypeBuilder<T>& TypeBuilder<T>::field(std::string name, Member T::* member)
+   {
+      static_assert(!std::is_const_v<Member>, "Read-only data members are not supported");
+      static_assert(!std::is_pointer_v<Member> && !std::is_reference_v<Member>,
+                    "Pointer/reference data members require an explicit future adapter");
+      static_assert(std::is_assignable_v<Member&, Member>,
+                    "Registered fields must be assignable during deserialization");
+
+      descriptor_->add_field(FieldDescriptor{std::move(name), std::type_index(typeid(Member)),
+                                             detail::shape_of<Member>(),
+                                             [member](const void* object, const TypeRegistry& registry) -> Value {
+                                                const auto& typed = *static_cast<const T*>(object);
+                                                return registry.to_value(typed.*member);
+                                             },
+                                             [member](void* object, const Value& value, const TypeRegistry& registry) {
+                                                auto& typed = *static_cast<T*>(object);
+                                                typed.*member = registry.from_value<Member>(value);
+                                             }});
+      return *this;
+   }
+
+   template <typename T>
+   template <typename Getter, typename Setter>
+   TypeBuilder<T>& TypeBuilder<T>::add_property(std::string name, Getter getter, Setter setter)
+   {
+      static_assert(std::is_invocable_v<Getter, const T&>, "Getter must be callable on const T&");
+
+      using RawValue = std::invoke_result_t<Getter, const T&>;
+      using PropertyValue = std::remove_cvref_t<RawValue>;
+
+      static_assert(!std::is_void_v<PropertyValue> && !std::is_pointer_v<PropertyValue>,
+                    "Getter must return a transportable value");
+
+      FieldDescriptor::Writer writer;
+
+      if constexpr (!std::is_same_v<Setter, std::nullptr_t>) {
+         static_assert(std::is_invocable_v<Setter, T&, PropertyValue>, "Invalid setter signature");
+         static_assert(std::is_void_v<std::invoke_result_t<Setter, T&, PropertyValue>>, "Setter must return void");
+
+         writer = [setter = std::move(setter)](void* object, const Value& value, const TypeRegistry& registry) {
+            auto& typed = *static_cast<T*>(object);
+            auto decoded = registry.from_value<PropertyValue>(value);
+            std::invoke(setter, typed, std::move(decoded));
+         };
+      }
+
+      descriptor_->add_field(
+         FieldDescriptor{std::move(name), std::type_index(typeid(PropertyValue)), detail::shape_of<PropertyValue>(),
+                         [getter = std::move(getter)](const void* object, const TypeRegistry& registry) -> Value {
+                            const auto& typed = *static_cast<const T*>(object);
+                            return registry.to_value(std::invoke(getter, typed));
+                         },
+                         std::move(writer)});
+
+      return *this;
+   }
+
 } // namespace CxxRelay
