@@ -20,6 +20,12 @@ namespace CxxRelay
       [[nodiscard]] std::type_index cpp_type() const noexcept { return cpp_type_; }
       [[nodiscard]] const TypeShape& shape() const noexcept { return shape_; }
 
+      [[nodiscard]]
+      bool writable() const noexcept
+      {
+         return static_cast<bool>(write_);
+      }
+
    private:
       using Reader = std::function<Value(const void*, const TypeRegistry&)>;
       using Writer = std::function<void(void*, const Value&, const TypeRegistry&)>;

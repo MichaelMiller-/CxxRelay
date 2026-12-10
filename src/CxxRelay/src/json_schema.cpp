@@ -88,9 +88,14 @@ namespace CxxRelay
             Value properties = Value::object();
             Value required = Value::array();
             for (const auto& field : descriptor.fields()) {
+               auto field_schema = schema(field.shape());
+               if (not field.writable()) {
+                  field_schema.set("readOnly", true);
+               }
+               else { 
+                  required.push_back(std::string(field.name()));
+               }
                properties.set(std::string(field.name()), schema(field.shape()));
-               // Step-2 from_value requires all members, even optional<T>.
-               required.push_back(std::string(field.name()));
             }
             Value schema_value = Value::object({{"type", "object"},
                                                 {"properties", std::move(properties)},

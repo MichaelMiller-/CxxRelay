@@ -1,10 +1,8 @@
 #pragma once
 
 #include <cxxrelay/error.h>
-#include <cxxrelay/field_descriptor.h>
 #include <cxxrelay/method_descriptor.h>
 #include <cxxrelay/type_descriptor.h>
-#include <cxxrelay/type_shape.h>
 #include <cxxrelay/value.h>
 
 #include <concepts>
@@ -165,6 +163,15 @@ namespace CxxRelay
    template <typename T>
    class TypeBuilder final
    {
+      friend class TypeRegistry;
+
+      TypeDescriptor* descriptor_{nullptr};
+
+      explicit TypeBuilder(TypeDescriptor& descriptor) : descriptor_(std::addressof(descriptor)) {}
+
+      template <typename Getter, typename Setter>
+      auto add_property(std::string name, Getter getter, Setter setter) -> TypeBuilder&;
+
    public:
       // Member functions only. Overloaded C++ methods require an explicit cast
       // at the call site; similarly named reflected overloads are allowed if
@@ -173,33 +180,19 @@ namespace CxxRelay
       TypeBuilder& method(std::string name, MethodPointer pointer, MethodOptions options = {});
 
       template <typename Member>
-      TypeBuilder& field(std::string name, Member T::* member)
-      {
-         static_assert(!std::is_const_v<Member>, "Read-only data members are not supported");
-         static_assert(!std::is_pointer_v<Member> && !std::is_reference_v<Member>,
-                       "Pointer/reference data members require an explicit future adapter");
-         static_assert(std::is_assignable_v<Member&, Member>,
-                       "Registered fields must be assignable during deserialization");
+      TypeBuilder& field(std::string name, Member T::* member);
 
-         descriptor_->add_field(
-            FieldDescriptor{std::move(name), std::type_index(typeid(Member)), detail::shape_of<Member>(),
-                            [member](const void* object, const TypeRegistry& registry) -> Value {
-                               const auto& typed = *static_cast<const T*>(object);
-                               return registry.to_value(typed.*member);
-                            },
-                            [member](void* object, const Value& value, const TypeRegistry& registry) {
-                               auto& typed = *static_cast<T*>(object);
-                               typed.*member = registry.from_value<Member>(value);
-                            }});
-         return *this;
+      template <typename Getter>
+      TypeBuilder& property(std::string name, Getter getter)
+      {
+         return add_property(std::move(name), std::move(getter), nullptr);
       }
 
-   private:
-      explicit TypeBuilder(TypeDescriptor& descriptor) : descriptor_(&descriptor) {}
-
-      TypeDescriptor* descriptor_;
-
-      friend class TypeRegistry;
+      template <typename Getter, typename Setter>
+      TypeBuilder& property(std::string name, Getter getter, Setter setter)
+      {
+         return add_property(std::move(name), std::move(getter), std::move(setter));
+      }
    };
 
    template <typename T>

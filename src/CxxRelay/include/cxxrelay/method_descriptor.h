@@ -7,6 +7,7 @@
 #include <cxxrelay/type_shape.h>
 #include <cxxrelay/value.h>
 
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
